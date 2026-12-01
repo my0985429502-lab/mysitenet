@@ -1,0 +1,879 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Chat</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #10151e;
+    color: #e8edf5;
+    font-family: Arial, sans-serif;
+}
+
+button, input {
+    font: inherit;
+}
+
+.app {
+    max-width: 1100px;
+    height: 100dvh;
+    margin: auto;
+    display: flex;
+    background: #171e29;
+    border: 1px solid #283344;
+}
+
+.sidebar {
+    width: 300px;
+    border-right: 1px solid #293547;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.header {
+    padding: 18px;
+    border-bottom: 1px solid #293547;
+}
+
+.header h2 {
+    margin: 0 0 12px;
+}
+
+.me {
+    font-size: 13px;
+    color: #a6b5c8;
+    margin-bottom: 10px;
+}
+
+.search {
+    width: 100%;
+    background: #222d3c;
+    border: 1px solid #35445a;
+    color: white;
+    padding: 11px;
+    border-radius: 9px;
+    outline: none;
+}
+
+.user-list {
+    flex: 1;
+    overflow-y: auto;
+}
+
+.user {
+    padding: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid #232d3a;
+}
+
+.user:hover {
+    background: #202a39;
+}
+
+.user.active {
+    background: #27364b;
+}
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #456fa7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.user-info {
+    flex: 1;
+    overflow: hidden;
+}
+
+.username {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.status {
+    font-size: 12px;
+    color: #7f92a9;
+    margin-top: 5px;
+}
+
+.online {
+    color: #48d68a;
+}
+
+.main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-header {
+    padding: 16px;
+    border-bottom: 1px solid #293547;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.chat-title {
+    font-weight: bold;
+}
+
+.chat-subtitle {
+    color: #92a3b9;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.message {
+    max-width: 85%;
+    align-self: flex-start;
+    background: #263344;
+    padding: 10px 13px;
+    border-radius: 12px;
+    word-break: break-word;
+}
+
+.message.mine {
+    align-self: flex-end;
+    background: #315b89;
+}
+
+.message-name {
+    color: #a9c9f2;
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+
+.message-text {
+    white-space: pre-wrap;
+}
+
+.message-time {
+    font-size: 10px;
+    color: #b2c0d0;
+    text-align: right;
+    margin-top: 6px;
+}
+
+.system {
+    align-self: center;
+    color: #8191a6;
+    font-size: 12px;
+    padding: 8px;
+}
+
+.composer {
+    display: flex;
+    gap: 10px;
+    padding: 15px;
+    border-top: 1px solid #293547;
+}
+
+.input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #34445a;
+    border-radius: 10px;
+    padding: 12px;
+    color: white;
+    background: #222d3c;
+    outline: none;
+}
+
+.send {
+    border: 0;
+    border-radius: 10px;
+    padding: 0 20px;
+    background: #4385c9;
+    color: white;
+    cursor: pointer;
+}
+
+.send:hover {
+    background: #5597da;
+}
+
+.send:disabled {
+    opacity: .5;
+}
+
+.footer {
+    font-size: 11px;
+    text-align: center;
+    color: #667991;
+    padding: 5px 10px 12px;
+}
+
+.mobile-back {
+    display: none;
+    border: none;
+    background: transparent;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.rename {
+    background: transparent;
+    color: #a7c9ef;
+    border: 1px solid #40516a;
+    border-radius: 7px;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+
+.empty {
+    margin: auto;
+    color: #8091a6;
+    text-align: center;
+    padding: 20px;
+}
+
+@media(max-width:650px) {
+    .app {
+        height: 100dvh;
+        border: 0;
+    }
+
+    .sidebar {
+        width: 100%;
+        border-right: 0;
+    }
+
+    .main {
+        width: 100%;
+    }
+
+    .app.chat-open .sidebar {
+        display: none;
+    }
+
+    .app:not(.chat-open) .main {
+        display: none;
+    }
+
+    .mobile-back {
+        display: block;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app" id="app">
+
+    <aside class="sidebar">
+
+        <div class="header">
+            <h2>💬 User Chat</h2>
+
+            <div class="me" id="myName">
+                Подключение...
+            </div>
+
+            <button class="rename" onclick="changeName()">
+                Изменить ник
+            </button>
+
+            <br><br>
+
+            <input
+                class="search"
+                id="search"
+                placeholder="🔎 Поиск пользователей"
+            >
+        </div>
+
+        <div class="user-list" id="userList"></div>
+
+    </aside>
+
+    <main class="main">
+
+        <div class="chat-header">
+
+            <button class="mobile-back" onclick="backToUsers()">
+                ←
+            </button>
+
+            <div>
+                <div class="chat-title" id="chatTitle">
+                    Общий чат
+                </div>
+
+                <div class="chat-subtitle" id="chatSubtitle">
+                    Сообщения пользователей
+                </div>
+            </div>
+
+        </div>
+
+        <div class="messages" id="messages">
+            <div class="empty">
+                Загрузка чата...
+            </div>
+        </div>
+
+        <form class="composer" id="messageForm">
+
+            <input
+                class="input"
+                id="messageInput"
+                placeholder="Введите сообщение..."
+                maxlength="4000"
+                autocomplete="off"
+            >
+
+            <button class="send" id="sendButton">
+                Отправить
+            </button>
+
+        </form>
+
+        <div class="footer">
+            User Chat · Realtime
+        </div>
+
+    </main>
+
+</div>
+
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+let currentUser = null;
+let myProfile = null;
+let profiles = [];
+let activeChat = null;
+let messageChannel = null;
+let profileChannel = null;
+let loadingMessages = false;
+let lastMessageId = 0;
+
+const app = document.getElementById("app");
+const userList = document.getElementById("userList");
+const messagesBox = document.getElementById("messages");
+const chatTitle = document.getElementById("chatTitle");
+const chatSubtitle = document.getElementById("chatSubtitle");
+const messageInput = document.getElementById("messageInput");
+const sendButton = document.getElementById("sendButton");
+
+function escapeHTML(str) {
+    return String(str ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    }[char]));
+}
+
+function timeFormat(value) {
+    return new Date(value).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+function isOnline(profile) {
+    if (!profile.last_seen) return false;
+
+    return Date.now() - new Date(profile.last_seen).getTime()
+        < 90000;
+}
+
+function displayName(profile) {
+    return profile?.username || "User";
+}
+
+function getInitial(name) {
+    return (name || "U").substring(0, 1).toUpperCase();
+}
+
+async function init() {
+    try {
+        const { data, error } =
+            await supabaseClient.auth.getSession();
+
+        if (error) throw error;
+
+        if (!data.session) {
+            const result =
+                await supabaseClient.auth.signInAnonymously();
+
+            if (result.error) throw result.error;
+        }
+
+        const sessionResult =
+            await supabaseClient.auth.getSession();
+
+        currentUser = sessionResult.data.session.user;
+
+        await loadOrCreateProfile();
+
+        await loadProfiles();
+
+        subscribeRealtime();
+
+        await openChat(null);
+
+        updateMyName();
+
+        startHeartbeat();
+
+    } catch (error) {
+        console.error(error);
+
+        messagesBox.innerHTML =
+            '<div class="empty">Ошибка подключения: ' +
+            escapeHTML(error.message) +
+            '</div>';
+    }
+}
+
+async function loadOrCreateProfile() {
+    const { data, error } = await supabaseClient
+        .from("chat_profiles")
+        .select("*")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+
+    if (error) throw error;
+
+    if (data) {
+        myProfile = data;
+        return;
+    }
+
+    const username =
+        "User_" + Math.random().toString(36).slice(2, 8);
+
+    const { data: created, error: createError } =
+        await supabaseClient
+        .from("chat_profiles")
+        .insert({
+            id: currentUser.id,
+            username: username,
+            last_seen: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+    if (createError) throw createError;
+
+    myProfile = created;
+}
+
+function updateMyName() {
+    document.getElementById("myName").innerHTML =
+        "Вы: <b>" + escapeHTML(myProfile.username) + "</b>";
+}
+
+async function changeName() {
+    const newName = prompt(
+        "Введите новый ник:",
+        myProfile.username
+    );
+
+    if (!newName) return;
+
+    const username = newName.trim();
+
+    if (username.length < 2 || username.length > 24) {
+        alert("Ник должен быть от 2 до 24 символов");
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("chat_profiles")
+        .update({
+            username: username
+        })
+        .eq("id", currentUser.id)
+        .select()
+        .single();
+
+    if (error) {
+        alert("Не удалось изменить ник: " + error.message);
+        return;
+    }
+
+    myProfile = data;
+    updateMyName();
+    await loadProfiles();
+}
+
+async function loadProfiles() {
+    const { data, error } = await supabaseClient
+        .from("chat_profiles")
+        .select("*")
+        .order("username");
+
+    if (error) {
+        console.error(error);
+        return;
+    }
+
+    profiles = data || [];
+    renderUsers();
+}
+
+function renderUsers() {
+    const search = document.getElementById("search")
+        .value.toLowerCase();
+
+    const filtered = profiles.filter(profile =>
+        profile.username.toLowerCase().includes(search)
+    );
+
+    userList.innerHTML = "";
+
+    const general = document.createElement("div");
+    general.className =
+        "user " + (activeChat === null ? "active" : "");
+
+    general.innerHTML = `
+        <div class="avatar">🌐</div>
+        <div class="user-info">
+            <div class="username">Общий чат</div>
+            <div class="status">Все пользователи</div>
+        </div>
+    `;
+
+    general.onclick = () => openChat(null);
+    userList.appendChild(general);
+
+    filtered.forEach(profile => {
+        if (profile.id === currentUser.id) return;
+
+        const online = isOnline(profile);
+
+        const div = document.createElement("div");
+
+        div.className =
+            "user " +
+            (activeChat === profile.id ? "active" : "");
+
+        div.innerHTML = `
+            <div class="avatar">
+                ${escapeHTML(getInitial(profile.username))}
+            </div>
+
+            <div class="user-info">
+                <div class="username">
+                    ${escapeHTML(profile.username)}
+                </div>
+
+                <div class="status ${online ? "online" : ""}">
+                    ${online ? "● Онлайн" : "○ Офлайн"}
+                </div>
+            </div>
+        `;
+
+        div.onclick = () => openChat(profile.id);
+
+        userList.appendChild(div);
+    });
+}
+
+function backToUsers() {
+    app.classList.remove("chat-open");
+}
+
+async function openChat(userId) {
+    activeChat = userId;
+
+    renderUsers();
+
+    if (userId === null) {
+        chatTitle.textContent = "🌐 Общий чат";
+        chatSubtitle.textContent = "Сообщения всем пользователям";
+    } else {
+        const profile = profiles.find(p => p.id === userId);
+
+        chatTitle.textContent =
+            profile ? profile.username : "Личный чат";
+
+        chatSubtitle.textContent =
+            profile && isOnline(profile)
+            ? "● Онлайн"
+            : "○ Офлайн";
+    }
+
+    app.classList.add("chat-open");
+
+    await loadMessages();
+
+    subscribeMessageRealtime();
+}
+
+async function loadMessages() {
+    if (loadingMessages) return;
+
+    loadingMessages = true;
+
+    messagesBox.innerHTML =
+        '<div class="empty">Загрузка...</div>';
+
+    let query = supabaseClient
+        .from("chat_messages")
+        .select("*")
+        .order("created_at", { ascending: true })
+        .limit(300);
+
+    if (activeChat === null) {
+        query = query.is("recipient_id", null);
+    } else {
+        query = query.or(
+            `and(sender_id.eq.${currentUser.id},recipient_id.eq.${activeChat}),` +
+            `and(sender_id.eq.${activeChat},recipient_id.eq.${currentUser.id})`
+        );
+    }
+
+    const { data, error } = await query;
+
+    loadingMessages = false;
+
+    if (error) {
+        console.error(error);
+
+        messagesBox.innerHTML =
+            '<div class="empty">Ошибка загрузки сообщений</div>';
+
+        return;
+    }
+
+    renderMessages(data || []);
+}
+
+async function renderMessages(list) {
+    messagesBox.innerHTML = "";
+
+    if (!list.length) {
+        messagesBox.innerHTML =
+            '<div class="empty">Сообщений пока нет. Напиши первым!</div>';
+
+        lastMessageId = 0;
+        return;
+    }
+
+    const senderIds = [...new Set(list.map(m => m.sender_id))];
+
+    const { data: senders } = await supabaseClient
+        .from("chat_profiles")
+        .select("id,username")
+        .in("id", senderIds);
+
+    const senderMap = {};
+
+    (senders || []).forEach(p => {
+        senderMap[p.id] = p.username;
+    });
+
+    list.forEach(msg => {
+        addMessage(msg, senderMap[msg.sender_id]);
+    });
+
+    lastMessageId = list[list.length - 1].id;
+
+    scrollBottom();
+}
+
+function addMessage(msg, username) {
+    const mine = msg.sender_id === currentUser.id;
+
+    const div = document.createElement("div");
+
+    div.className = "message " + (mine ? "mine" : "");
+
+    div.innerHTML = `
+        ${!mine ? `
+            <div class="message-name">
+                ${escapeHTML(username || "User")}
+            </div>
+        ` : ""}
+
+        <div class="message-text">
+            ${escapeHTML(msg.content)}
+        </div>
+
+        <div class="message-time">
+            ${timeFormat(msg.created_at)}
+        </div>
+    `;
+
+    messagesBox.appendChild(div);
+}
+
+function scrollBottom() {
+    messagesBox.scrollTop = messagesBox.scrollHeight;
+}
+
+async function sendMessage(text) {
+    text = text.trim();
+
+    if (!text || !currentUser) return;
+
+    sendButton.disabled = true;
+
+    const payload = {
+        sender_id: currentUser.id,
+        recipient_id: activeChat,
+        content: text
+    };
+
+    const { error } = await supabaseClient
+        .from("chat_messages")
+        .insert(payload);
+
+    sendButton.disabled = false;
+
+    if (error) {
+        console.error(error);
+        alert("Ошибка отправки: " + error.message);
+        return;
+    }
+
+    messageInput.value = "";
+    messageInput.focus();
+}
+
+document.getElementById("messageForm")
+    .addEventListener("submit", async event => {
+        event.preventDefault();
+        await sendMessage(messageInput.value);
+    });
+
+document.getElementById("search")
+    .addEventListener("input", renderUsers);
+
+function subscribeRealtime() {
+    if (messageChannel) {
+        supabaseClient.removeChannel(messageChannel);
+    }
+
+    profileChannel = supabaseClient
+        .channel("profiles-realtime")
+        .on(
+            "postgres_changes",
+            {
+                event: "*",
+                schema: "public",
+                table: "chat_profiles"
+            },
+            () => loadProfiles()
+        )
+        .subscribe();
+}
+
+function subscribeMessageRealtime() {
+    if (messageChannel) {
+        supabaseClient.removeChannel(messageChannel);
+    }
+
+    messageChannel = supabaseClient
+        .channel("messages-" + Math.random())
+        .on(
+            "postgres_changes",
+            {
+                event: "INSERT",
+                schema: "public",
+                table: "chat_messages"
+            },
+            async payload => {
+                const msg = payload.new;
+
+                const relevant =
+                    activeChat === null
+                    ? msg.recipient_id === null
+                    : (
+                        (
+                            msg.sender_id === currentUser.id &&
+                            msg.recipient_id === activeChat
+                        ) ||
+                        (
+                            msg.sender_id === activeChat &&
+                            msg.recipient_id === currentUser.id
+                        )
+                    );
+
+                if (!relevant) return;
+
+                if (msg.id <= lastMessageId) return;
+
+                const { data: sender } = await supabaseClient
+                    .from("chat_profiles")
+                    .select("username")
+                    .eq("id", msg.sender_id)
+                    .maybeSingle();
+
+                addMessage(msg, sender?.username);
+                lastMessageId = msg.id;
+                scrollBottom();
+            }
+        )
+        .subscribe();
+}
+
+async function updateHeartbeat() {
+    if (!currentUser) return;
+
+    await supabaseClient
+        .from("chat_profiles")
+        .update({
+            last_seen: new Date().toISOString()
+        })
+        .eq("id", currentUser.id);
+}
+
+function startHeartbeat() {
+    updateHeartbeat();
+
+    setInterval(updateHeartbeat, 30000);
+
+    setInterval(renderUsers, 15000);
+}
+
+init();
+</script>
+
+</body>
+</html>
