@@ -48,59 +48,78 @@ button {
 <a href="hotsoundrec.html">scanner hot hot hot spot zapisuemogo so zvykom scannera</a><br>
 <a href="atakghost.html">scanner hot hot hot spot ataka ghost</a><br>
 <a href="weighted_chat_bot.html">weighted chat bot</a>
-  <div id="visitor-counter">
-  <div>👥 Посетители сайта</div>
-  <div id="visitors-total">Загрузка...</div>
+
+<div id="visitor-counter" style="padding:15px;background:#20242b;color:white;border-radius:12px;font-family:Arial">
+  <div>👥 Счётчик посетителей</div>
+  <div id="visitors-total" style="font-size:28px">Загрузка...</div>
   <div id="visitors-today">Сегодня: ...</div>
+  <div id="counter-error" style="color:#ff7777;font-size:13px"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
-const SUPABASE_URL = "https://blmpavrvdesudcvqjhlz.supabase.co/rest/v1/";
-const SUPABASE_KEY = "sb_publishable_y0w8frnME_NmWfavG7byJg_0zkeZ0vN";
+(async () => {
+  const SUPABASE_URL = "https://blmpavrvdesudcvqjhlz.supabase.co/rest/v1/";
+  const SUPABASE_KEY = "sb_publishable_y0w8frnME_NmWfavG7byJg_0zkeZ0vN";
 
-const supabase = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+  const totalEl = document.getElementById("visitors-total");
+  const todayEl = document.getElementById("visitors-today");
+  const errorEl = document.getElementById("counter-error");
 
-async function visitorCounter() {
-  // Создаём идентификатор браузера
-  let visitorId = localStorage.getItem("visitor_id");
+  try {
+    const db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
 
-  if (!visitorId) {
-    visitorId = crypto.randomUUID();
-    localStorage.setItem("visitor_id", visitorId);
+    let visitorId = localStorage.getItem("visitor_id");
+
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem("visitor_id", visitorId);
+    }
+
+    // Сохраняем посещение
+    const insertResult = await db
+      .from("site_visits")
+      .insert({ visitor_id: visitorId });
+
+    if (insertResult.error) {
+      throw insertResult.error;
+    }
+
+    // Всего посещений
+    const totalResult = await db
+      .from("site_visits")
+      .select("*", { count: "exact", head: true });
+
+    if (totalResult.error) {
+      throw totalResult.error;
+    }
+
+    // Сегодняшние посещения
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+
+    const todayResult = await db
+      .from("site_visits")
+      .select("*", { count: "exact", head: true })
+      .gte("visited_at", start.toISOString());
+
+    if (todayResult.error) {
+      throw todayResult.error;
+    }
+
+    totalEl.textContent = "Всего: " + totalResult.count;
+    todayEl.textContent = "Сегодня: " + todayResult.count;
+
+  } catch (error) {
+    console.error("Supabase counter error:", error);
+    errorEl.textContent = "Ошибка: " + (error.message || error);
+    totalEl.textContent = "Не удалось загрузить";
   }
-
-  // Записываем посещение
-  await supabase
-    .from("site_visits")
-    .insert({ visitor_id: visitorId });
-
-  // Получаем общее число посещений
-  const { count: total } = await supabase
-    .from("site_visits")
-    .select("*", { count: "exact", head: true });
-
-  // Получаем число посещений сегодня
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const { count: todayCount } = await supabase
-    .from("site_visits")
-    .select("*", { count: "exact", head: true })
-    .gte("visited_at", today.toISOString());
-
-  document.getElementById("visitors-total").textContent =
-    "Всего посещений: " + (total ?? 0);
-
-  document.getElementById("visitors-today").textContent =
-    "Сегодня: " + (todayCount ?? 0);
-}
-
-visitorCounter();
+})();
 </script>
 </body>
 </html>
