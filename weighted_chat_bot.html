@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Чат-бот с процентной базой</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111827;color:#e5e7eb;font:16px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:16px}h1{font-size:1.4rem}section,.panel{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:14px;margin:12px 0}#chat{height:360px;overflow:auto;background:#0b1220;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}.msg{padding:10px 12px;border-radius:12px;max-width:85%;white-space:pre-wrap}.user{align-self:flex-end;background:#1d4ed8}.bot{align-self:flex-start;background:#374151}.row{display:flex;gap:8px;flex-wrap:wrap}input,textarea,button{font:inherit;border-radius:9px;border:1px solid #4b5563;padding:10px;background:#111827;color:#e5e7eb}input,textarea{flex:1;min-width:120px}button{cursor:pointer;background:#2563eb;border-color:#2563eb}button.secondary{background:#374151;border-color:#4b5563}button.danger{background:#991b1b;border-color:#991b1b}.small{color:#9ca3af;font-size:.85rem}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:8px;border-bottom:1px solid #374151;vertical-align:top}td input{width:100%;min-width:70px;padding:7px}.pct{width:85px}.actions{white-space:nowrap} @media(max-width:650px){table,thead,tbody,tr,td,th{display:block}thead{display:none}tr{border:1px solid #374151;border-radius:10px;margin:8px 0;padding:6px}td{border:0;padding:5px}td:before{content:attr(data-label);display:block;color:#9ca3af;font-size:12px;margin-bottom:3px}.actions{display:flex;gap:6px}}
+</style></head><body><main>
+<h1>Чат-бот: база ответов и проценты</h1>
+<p class="small">База хранится в браузере на этом устройстве. Процент — вес ответа при выборе среди подходящих фраз, а не гарантированная точность.</p>
+<section><h2>Чат</h2><div id="chat" aria-live="polite"></div><div class="row" style="margin-top:10px"><input id="message" placeholder="Напиши сообщение…"><button id="send">Отправить</button></div><div class="row" style="margin-top:8px"><button class="secondary" id="clearChat">Очистить чат</button></div></section>
+<section><h2>Добавить фразу в базу</h2><div class="row"><input id="q" placeholder="Фраза / вопрос пользователя"><input id="a" placeholder="Ответ бота"><input id="w" class="pct" type="number" min="0.1" max="100" step="0.1" value="10" placeholder="Вес %"><button id="add">Добавить</button></div></section>
+<section><h2>База (<span id="count">0</span>)</h2><div class="row"><button class="secondary" id="export">Экспорт JSON</button><label class="secondary" style="padding:10px;border-radius:9px;cursor:pointer">Импорт JSON <input type="file" id="import" accept="application/json,.json" hidden></label><button class="danger" id="reset">Сброс базы</button></div><table><thead><tr><th>Фраза для распознавания</th><th>Ответ</th><th class="pct">Вес %</th><th></th></tr></thead><tbody id="tbody"></tbody></table></section>
+</main><script>
+const seed=[
+ {q:'Где-то записывать',a:'Да, где-то записуй',w:20},
+ {q:'Что записывать',a:'Записуй как я говорю',w:10},
+ {q:'Слово да',a:'Да, сто ответов. Не больше. (Может больше)',w:30},
+ {q:'Палец говорящий',a:'Палец говорящий — это тоже я',w:20},
+ {q:'Комната ночью фонарик',a:'Это светлое',w:10},
+ {q:'Другая часть комнаты',a:'Тёмное попозже',w:10},
+ {q:'А утро',a:'Рассвет',w:10},
+ {q:'Вторая личность понимает',a:'Да, я вторая личность, которая тоже понимает',w:5},
+ {q:'Ты можешь жить без меня',a:'Нет',w:0.1}
+];
+const KEY='weighted_chat_bot_db_v1';let db=load();function load(){try{let x=JSON.parse(localStorage.getItem(KEY));return Array.isArray(x)?x:seed.slice()}catch{return seed.slice()}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+const chat=document.getElementById('chat');function bubble(text,who){let d=document.createElement('div');d.className='msg '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+function norm(s){return s.toLowerCase().replace(/[ё]/g,'е').replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).filter(Boolean)}
+function similarity(input,phrase){let x=norm(input),y=norm(phrase);if(!x.length||!y.length)return 0;let xs=new Set(x),ys=new Set(y);let inter=[...xs].filter(t=>ys.has(t)).length;let dice=2*inter/(xs.size+ys.size);if(input.toLowerCase().includes(phrase.toLowerCase())||phrase.toLowerCase().includes(input.toLowerCase()))dice=Math.max(dice,.95);return dice}
+function respond(input){let scored=db.map((e,i)=>({e,i,s:similarity(input,e.q)})).filter(x=>x.s>=.25).sort((a,b)=>b.s-a.s);if(!scored.length){bubble('Пока не знаю ответ. Добавь эту фразу в базу, чтобы я научился отвечать.','bot');return}
+// Take the best-matching phrase and select one of its answers weighted by percent.
+let best=scored[0].s;let candidates=scored.filter(x=>x.s>=Math.max(.25,best-.12));let total=candidates.reduce((sum,x)=>sum+Math.max(0.1,Number(x.e.w)||0),0);let r=Math.random()*total,chosen=candidates[0];for(const c of candidates){r-=Math.max(.1,Number(c.e.w)||0);if(r<=0){chosen=c;break}}
+bubble(chosen.e.a,'bot');}
+function send(){let inp=document.getElementById('message'),v=inp.value.trim();if(!v)return;bubble(v,'user');inp.value='';respond(v)}document.getElementById('send').onclick=send;document.getElementById('message').addEventListener('keydown',e=>{if(e.key==='Enter')send()});document.getElementById('clearChat').onclick=()=>chat.innerHTML='';
+function render(){let tb=document.getElementById('tbody');tb.innerHTML='';db.forEach((e,i)=>{let tr=document.createElement('tr');[['q','Фраза'],['a','Ответ'],['w','Вес %']].forEach(([key,label])=>{let td=document.createElement('td');td.dataset.label=label;let inp=document.createElement('input');inp.value=e[key];if(key==='w'){inp.type='number';inp.min='0.1';inp.max='100';inp.step='0.1'}inp.onchange=()=>{e[key]=key==='w'?Math.max(.1,Math.min(100,Number(inp.value)||.1)):inp.value;save()};td.appendChild(inp);tr.appendChild(td)});let td=document.createElement('td');td.className='actions';td.dataset.label='Действия';let del=document.createElement('button');del.textContent='Удалить';del.className='danger';del.onclick=()=>{db.splice(i,1);save()};td.appendChild(del);tr.appendChild(td);tb.appendChild(tr)});document.getElementById('count').textContent=db.length}
+document.getElementById('add').onclick=()=>{let q=document.getElementById('q').value.trim(),a=document.getElementById('a').value.trim(),w=Number(document.getElementById('w').value);if(!q||!a||!Number.isFinite(w)||w<=0){alert('Заполни фразу, ответ и положительный вес.');return}db.push({q,a,w:Math.min(100,w)});document.getElementById('q').value='';document.getElementById('a').value='';save()};
+document.getElementById('export').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='chatbot_answers.json';a.click();URL.revokeObjectURL(url)};
+document.getElementById('import').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(x=>x.q&&x.a&&Number(x.w)>0))throw Error('bad');db=data.map(x=>({q:String(x.q),a:String(x.a),w:Number(x.w)}));save();alert('Импорт выполнен')}catch{alert('Некорректный JSON-файл')}e.target.value=''};
+document.getElementById('reset').onclick=()=>{if(confirm('Сбросить базу к начальным фразам?')){db=seed.slice();save()}};render();
+</script></body></html>
