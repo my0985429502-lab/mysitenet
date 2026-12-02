@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI чат с памятью Supabase</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141d;color:#edf2fa;font:16px Arial,sans-serif}header{padding:18px;text-align:center;background:#1c2636}main{max-width:850px;margin:auto;padding:14px}.panel{background:#1b2534;border:1px solid #34445b;border-radius:13px;padding:14px;margin:12px 0}input,button{font:inherit;border:0;border-radius:8px;padding:12px}input{width:100%;background:#303d50;color:white;margin:5px 0}button{background:#3986df;color:white;cursor:pointer}.row{display:flex;gap:7px}.row input{flex:1;min-width:0}#chat{height:55vh;min-height:280px;overflow:auto;background:#111a27;padding:10px;border-radius:10px}.msg{padding:11px;margin:8px 0;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:90%;line-height:1.4}.user{background:#28547e;margin-left:auto}.bot{background:#303d50}.muted{color:#aebbd0;font-size:13px}button:disabled{opacity:.5}
+</style></head>
+<body>
+<header><h2>🧠 AI чат с общей памятью</h2><div class="muted">Supabase + OpenAI · без процентов</div></header>
+<main>
+<section class="panel">
+<h3>Подключение Supabase</h3>
+<input id="url" value="https://blmpavrvdesudcvqjhlz.supabase.co" placeholder="Supabase Project URL: https://xxxx.supabase.co">
+<input id="anon" value="sb_publishable_y0w8frnME_NmWfavG7byJg_0zkeZ0vN" placeholder="Supabase anon / publishable key">
+<button onclick="saveConfig()">Сохранить настройки</button>
+<p class="muted">Эти два значения можно хранить в браузере. Секретный OpenAI API key сюда не вводить.</p>
+</section>
+<section class="panel"><h3>Чат</h3><div id="chat"></div>
+<div class="row"><input id="message" placeholder="Напиши сообщение..." onkeydown="if(event.key==='Enter')send()"><button id="send" onclick="send()">Отправить</button></div>
+<p id="status" class="muted">Введи настройки Supabase и нажми «Сохранить настройки».</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let config={url:'https://blmpavrvdesudcvqjhlz.supabase.co',anon:'sb_publishable_y0w8frnME_NmWfavG7byJg_0zkeZ0vN',...JSON.parse(localStorage.getItem('ai_chat_config')||'{}')};
+let sessionId=localStorage.getItem('ai_chat_session')||crypto.randomUUID();
+localStorage.setItem('ai_chat_session',sessionId);
+$('url').value=config.url||'https://blmpavrvdesudcvqjhlz.supabase.co';$('anon').value=config.anon||'sb_publishable_y0w8frnME_NmWfavG7byJg_0zkeZ0vN';
+function saveConfig(){let url=$('url').value.trim().replace(/\/$/,'');let anon=$('anon').value.trim();if(!url.startsWith('https://')||!anon){$('status').textContent='Проверь URL и anon key';return}config={url,anon};localStorage.setItem('ai_chat_config',JSON.stringify(config));$('status').textContent='Настройки сохранены. Можно писать.';}
+function add(text,role){let d=document.createElement('div');d.className='msg '+role;d.textContent=text;$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight;}
+async function send(){let message=$('message').value.trim();if(!message)return;if(!config.url||!config.anon){$('status').textContent='Сначала укажи настройки Supabase';return}add(message,'user');$('message').value='';$('send').disabled=true;$('status').textContent='Думаю...';try{let r=await fetch(config.url+'/functions/v1/chat',{method:'POST',headers:{'Content-Type':'application/json','apikey':config.anon,'Authorization':'Bearer '+config.anon},body:JSON.stringify({message,session_id:sessionId})});let data=await r.json();if(!r.ok)throw new Error(data.error||'HTTP '+r.status);sessionId=data.session_id;localStorage.setItem('ai_chat_session',sessionId);add(data.answer,'bot');$('status').textContent='Ответ сохранён в истории Supabase.';}catch(e){add('Ошибка: '+e.message,'bot');$('status').textContent='Не удалось получить ответ.';}finally{$('send').disabled=false;$('message').focus();}}
+add('Привет! Настройки Supabase уже заполнены. После установки SQL и Edge Function можно начинать чат.','bot');
+</script></body></html>
